@@ -298,6 +298,11 @@ class Index(object):
         for unit in self.units:
             result.append(unit.dump_string())
 
+        # An empty index must be an empty file: apt rejects a lone newline
+        # ("Encountered a section with no Package: header").
+        if not result:
+            return ''
+
         return '\n\n'.join(result) + '\n'
 
 
