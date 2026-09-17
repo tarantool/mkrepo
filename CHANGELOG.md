@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 - RPM:
   * Escape contents of `<url>...</url>` in primary.xml.
+- DEB:
+  * Write an index without entries as an empty file: apt rejects a lone
+    newline.
 
 ## [1.0.2] - 2022-12-07
 

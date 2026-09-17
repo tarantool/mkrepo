@@ -196,5 +196,14 @@ class TestIndexUnit(unittest.TestCase):
         ))
 
 
+class TestIndex(unittest.TestCase):
+    def test_dump_empty_index(self):
+        """An index without entries is an empty file: apt rejects a lone newline
+        ("Encountered a section with no Package: header").
+        """
+        self.assertEqual(debrepo.PackageIndex().dump_string(), '')
+        self.assertEqual(debrepo.SourceIndex().dump_string(), '')
+
+
 if __name__ == '__main__':
     unittest.main()
