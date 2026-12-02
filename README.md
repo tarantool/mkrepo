@@ -21,6 +21,69 @@ Create an s3 bucket named e.g. `builds` and put a sample package `package.rpm` t
 
 After this, you will find all metadata generated in `s3://builds/rpmrepo/repodata`
 
+## How it works
+
+`mkrepo` looks for a `Packages` or a `pool` directory directly under the
+supplied path. If it finds `Packages`, it assumes an rpm repo. If it
+finds `pool`, it assumes a deb repo. The path given as an argument and
+the distribution names are yours to choose; everything else in the trees
+below is the layout mkrepo expects.
+
+An RPM repository is the supplied path: the packages are in its
+`Packages/` directory[^1] and the metadata is generated next to it, in
+`repodata/`. One path holds one OS version and architecture, so
+`el/7/x86_64` and `el/7/aarch64` are two repositories, each updated by
+its own run:
+
+```
+el/7/x86_64/
+├── Packages/
+│   └── cmake-3.28.5-1.el7.x86_64.rpm
+└── repodata/
+    └── ...
+```
+
+[^1]: `Packages/` is a requirement only for detection of an rpm
+      repository; a `.rpm` file outside it is still considered part of the
+      repository and included into the metadata. This inconsistency is
+      likely non-deliberate;
+      [#90](https://github.com/tarantool/mkrepo/issues/90) asks what the
+      detection should be based on.
+
+A DEB repository is a root with `pool/` for the packages and `dists/` for
+the metadata, all the distributions of an OS together. A distribution is
+a directory under `dists/` with a `Release` file, for example
+`dists/focal/`; its indexes live in `dists/<distribution>/main/`:
+`binary-<arch>/Packages` for each architecture from the `Architectures`
+field and `source/Sources`. The distribution of a package is read from
+its path, `pool/<distribution>/main/`:
+
+```
+ubuntu/
+├── dists/
+│   ├── focal/
+│   │   ├── InRelease             (--sign)
+│   │   ├── Release
+│   │   ├── Release.gpg           (--sign)
+│   │   └── main/
+│   │       ├── binary-amd64/
+│   │       │   └── Packages
+│   │       └── source/
+│   │           └── Sources
+│   └── jammy/
+│       └── ...                   (same as focal)
+└── pool/
+    ├── focal/main/c/cmake/cmake_3.28.5-1ubuntu1_amd64.deb
+    └── jammy/main/c/cmake/cmake_3.28.5-1ubuntu1_amd64.deb
+```
+
+Then it parses existing metadata files (if any) and compares timestamps
+recorded there with timestamps of all package files in the repo. Any
+packages that have different timestamps or that don't exist in metadata,
+are parsed and added to metadata.
+
+Then new metadata is uploaded to S3, replacing previous one.
+
 ## Run tests
 
 To run the tests, use the following command::
@@ -100,69 +163,6 @@ So you may skip them in command line invocation in case you have aws config.
 * `MKREPO_DEB_LABEL` - the value of the ["Label"](https://wiki.debian.org/DebianRepository/Format#Label)
   field of the "Release" file.
 * `MKREPO_DEB_DESCRIPTION` - the value of the "Description" field of the "Release" file.
-
-## How it works
-
-`mkrepo` looks for a `Packages` or a `pool` directory directly under the
-supplied path. If it finds `Packages`, it assumes an rpm repo. If it
-finds `pool`, it assumes a deb repo. The path given as an argument and
-the distribution names are yours to choose; everything else in the trees
-below is the layout mkrepo expects.
-
-An RPM repository is the supplied path: the packages are in its
-`Packages/` directory[^1] and the metadata is generated next to it, in
-`repodata/`. One path holds one OS version and architecture, so
-`el/7/x86_64` and `el/7/aarch64` are two repositories, each updated by
-its own run:
-
-```
-el/7/x86_64/
-├── Packages/
-│   └── cmake-3.28.5-1.el7.x86_64.rpm
-└── repodata/
-    └── ...
-```
-
-[^1]: `Packages/` is a requirement only for detection of an rpm
-      repository; a `.rpm` file outside it is still considered part of the
-      repository and included into the metadata. This inconsistency is
-      likely non-deliberate;
-      [#90](https://github.com/tarantool/mkrepo/issues/90) asks what the
-      detection should be based on.
-
-A DEB repository is a root with `pool/` for the packages and `dists/` for
-the metadata, all the distributions of an OS together. A distribution is
-a directory under `dists/` with a `Release` file, for example
-`dists/focal/`; its indexes live in `dists/<distribution>/main/`:
-`binary-<arch>/Packages` for each architecture from the `Architectures`
-field and `source/Sources`. The distribution of a package is read from
-its path, `pool/<distribution>/main/`:
-
-```
-ubuntu/
-├── dists/
-│   ├── focal/
-│   │   ├── InRelease             (--sign)
-│   │   ├── Release
-│   │   ├── Release.gpg           (--sign)
-│   │   └── main/
-│   │       ├── binary-amd64/
-│   │       │   └── Packages
-│   │       └── source/
-│   │           └── Sources
-│   └── jammy/
-│       └── ...                   (same as focal)
-└── pool/
-    ├── focal/main/c/cmake/cmake_3.28.5-1ubuntu1_amd64.deb
-    └── jammy/main/c/cmake/cmake_3.28.5-1ubuntu1_amd64.deb
-```
-
-Then it parses existing metadata files (if any) and compares timestamps
-recorded there with timestamps of all package files in the repo. Any
-packages that have different timestamps or that don't exist in metadata,
-are parsed and added to metadata.
-
-Then new metadata is uploaded to S3, replacing previous one.
 
 ## Credits
 
