@@ -103,14 +103,64 @@ So you may skip them in command line invocation in case you have aws config.
 
 ## How it works
 
-`mkrepo` searches the supplied path for either `Packages` or `pool` subdir. If
-it finds `Packages`, it assumes an rpm repo. If it finds `pool`, it assumes a
-deb repo.
+`mkrepo` looks for a `Packages` or a `pool` directory directly under the
+supplied path. If it finds `Packages`, it assumes an rpm repo. If it
+finds `pool`, it assumes a deb repo. The path given as an argument and
+the distribution names are yours to choose; everything else in the trees
+below is the layout mkrepo expects.
 
-Then it parses existing metadata files (if any) and compares timestamps recorded
-there with timestamps of all package files in the repo. Any packages that have
-different timestamps or that don't exist in metadata, are parsed and added to
-metadata.
+An RPM repository is the supplied path: the packages are in its
+`Packages/` directory[^1] and the metadata is generated next to it, in
+`repodata/`. One path holds one OS version and architecture, so
+`el/7/x86_64` and `el/7/aarch64` are two repositories, each updated by
+its own run:
+
+```
+el/7/x86_64/
+├── Packages/
+│   └── cmake-3.28.5-1.el7.x86_64.rpm
+└── repodata/
+    └── ...
+```
+
+[^1]: `Packages/` is a requirement only for detection of an rpm
+      repository; a `.rpm` file outside it is still considered part of the
+      repository and included into the metadata. This inconsistency is
+      likely non-deliberate;
+      [#90](https://github.com/tarantool/mkrepo/issues/90) asks what the
+      detection should be based on.
+
+A DEB repository is a root with `pool/` for the packages and `dists/` for
+the metadata, all the distributions of an OS together. A distribution is
+a directory under `dists/` with a `Release` file, for example
+`dists/focal/`; its indexes live in `dists/<distribution>/main/`:
+`binary-<arch>/Packages` for each architecture from the `Architectures`
+field and `source/Sources`. The distribution of a package is read from
+its path, `pool/<distribution>/main/`:
+
+```
+ubuntu/
+├── dists/
+│   ├── focal/
+│   │   ├── InRelease             (--sign)
+│   │   ├── Release
+│   │   ├── Release.gpg           (--sign)
+│   │   └── main/
+│   │       ├── binary-amd64/
+│   │       │   └── Packages
+│   │       └── source/
+│   │           └── Sources
+│   └── jammy/
+│       └── ...                   (same as focal)
+└── pool/
+    ├── focal/main/c/cmake/cmake_3.28.5-1ubuntu1_amd64.deb
+    └── jammy/main/c/cmake/cmake_3.28.5-1ubuntu1_amd64.deb
+```
+
+Then it parses existing metadata files (if any) and compares timestamps
+recorded there with timestamps of all package files in the repo. Any
+packages that have different timestamps or that don't exist in metadata,
+are parsed and added to metadata.
 
 Then new metadata is uploaded to S3, replacing previous one.
 
