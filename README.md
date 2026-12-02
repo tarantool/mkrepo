@@ -84,6 +84,85 @@ are parsed and added to metadata.
 
 Then new metadata is uploaded to S3, replacing previous one.
 
+## Repositories without packages
+
+A repository can exist before its first package, for example to be
+enabled on clients in advance. Create the files below and run `mkrepo`
+as usual; `<path>` is the path given as an argument.
+
+An RPM repository:
+
+1. Create an empty file `<path>/Packages/.keep`.
+2. Run `./mkrepo.py --sign <path>`.
+
+After the run:
+
+```
+<path>/
+├── Packages/
+│   └── .keep
+└── repodata/
+    ├── <sha256>-filelists.xml.gz
+    ├── <sha256>-other.xml.gz
+    ├── <sha256>-primary.xml.gz
+    ├── repomd.xml
+    └── repomd.xml.asc            (--sign)
+```
+
+A DEB repository:
+
+1. Create an empty file `<path>/pool/.keep`.
+2. For each distribution, say `focal`, create:
+
+   - `<path>/dists/focal/Release` with the following content:
+
+     ```
+     Codename: focal
+     Components: main
+     Architectures: amd64 arm64 all
+     ```
+
+   - an empty `<path>/dists/focal/main/binary-<arch>/Packages` for each
+     architecture from the `Architectures` field: `binary-amd64`,
+     `binary-arm64` and `binary-all` for the example above;
+   - an empty `<path>/dists/focal/main/source/Sources`.
+
+3. Run `./mkrepo.py --sign <path>`.
+
+After the run:
+
+```
+<path>/
+├── dists/
+│   └── focal/
+│       ├── InRelease             (--sign)
+│       ├── Release
+│       ├── Release.gpg           (--sign)
+│       └── main/
+│           ├── binary-all/
+│           │   ├── Packages
+│           │   ├── Packages.bz2
+│           │   └── Packages.gz
+│           ├── binary-amd64/
+│           │   ├── Packages
+│           │   ├── Packages.bz2
+│           │   └── Packages.gz
+│           ├── binary-arm64/
+│           │   ├── Packages
+│           │   ├── Packages.bz2
+│           │   └── Packages.gz
+│           └── source/
+│               ├── Sources
+│               ├── Sources.bz2
+│               └── Sources.gz
+└── pool/
+    └── .keep
+```
+
+Keep the files above while the repository may be empty. yum, dnf, zypper
+and apt accept the repositories above. Packages go to
+`el/7/x86_64/Packages/` and `ubuntu/pool/focal/main/` as usual.
+
 ## Run tests
 
 To run the tests, use the following command::
